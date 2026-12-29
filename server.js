@@ -445,8 +445,13 @@ async function handleRequest(req, res) {
         if (pathname === '/app/shipments') {
           const filters = { status: url.searchParams.get('status') || '', city: url.searchParams.get('city') || '', q: url.searchParams.get('q') || '' };
           const pageSize = 24;
-          const page = Math.max(1, Number(url.searchParams.get('page') || 1));
-          const res1 = q.shipmentList({ ...filters, limit: pageSize, offset: (page - 1) * pageSize });
+          let page = Math.max(1, Number(url.searchParams.get('page') || 1));
+          let res1 = q.shipmentList({ ...filters, limit: pageSize, offset: (page - 1) * pageSize });
+          const lastPage = Math.max(1, Math.ceil(res1.count / pageSize));
+          if (page > lastPage) {
+            page = lastPage;
+            res1 = q.shipmentList({ ...filters, limit: pageSize, offset: (page - 1) * pageSize });
+          }
           sendHtml(res, app.shipmentsPage({
             user, rows: res1.rows, count: res1.count, page, pageSize, filters,
             customers: all('SELECT id, company FROM customers ORDER BY company LIMIT 60'),

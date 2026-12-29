@@ -125,9 +125,9 @@ export function pager({ page, pageSize, total, filters = {}, base }) {
 export function shipmentsPage({ user, rows, count, page = 1, pageSize = 24, statuses, cities, customers = [], filters, flash, error }) {
   const content = `
   <div class="card">
-    <div class="card-head"><h3>${num(count)} ${getLang() === 'en' ? 'Shipments' : 'شحنة'}</h3><span class="muted">${rows.length < count
-      ? (getLang() === 'en' ? `showing ${num(rows.length)} of ${num(count)}, narrow the filter` : `بتعرض ${num(rows.length)} من ${num(count)}، ضيّق الفلتر`)
-      : (getLang() === 'en' ? 'Newest first' : 'آخر التحديثات أولًا')}</span></div>
+    <div class="card-head"><h3>${getLang() === 'en' ? 'Shipments' : 'الشحنات'}</h3><span class="muted">${rows.length < count
+      ? `${num(rows.length)} / ${num(count)} · ${num((page - 1) * pageSize + 1)}–${num((page - 1) * pageSize + rows.length)}`
+      : num(count)}</span></div>
     <form class="filters" method="get" action="/app/shipments">
       <div class="search-box">${icon('search', 16)}<input name="q" value="${esc(filters.q)}" placeholder="ابحث برقم الشحنة أو العنوان أو العميل" /></div>
       <select name="status"><option value="">كل الحالات</option>${statuses.map((s) => `<option value="${esc(s)}"${filters.status === s ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>

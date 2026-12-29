@@ -748,7 +748,15 @@ function combined() {
   for (let i = 0; i < MONTHS_AR.length; i++) map.set(MONTHS_AR[i], MONTHS_EN[i]);
   const keys = [...map.keys()].filter((k) => k && k.trim()).sort((a, b) => b.length - a.length);
   const esc = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  COMBINED = { map, re: new RegExp(keys.map(esc).join('|'), 'g') 
+  // A key only matches as a whole Arabic word: without the boundary check «المحطات»
+  // gets cut in half by the key for «محطات» and renders as «الstops».
+  const AR = '\u0600-\u06FF';
+  const bounded = (k) => {
+    const startsAr = new RegExp(`^[${AR}]`).test(k);
+    const endsAr = new RegExp(`[${AR}]$`).test(k);
+    return `${startsAr ? `(?<![${AR}])` : ''}${esc(k)}${endsAr ? `(?![${AR}])` : ''}`;
+  };
+  COMBINED = { map, re: new RegExp(keys.map(bounded).join('|'), 'g') 
 
 };
   return COMBINED;

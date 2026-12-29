@@ -23,6 +23,9 @@ if (!isSeeded()) {
   console.log('seeded demo database');
 }
 
+// the demo-data footer line is gone from every surface; clean existing databases too
+run("UPDATE settings SET value = 'كل الحقوق محفوظة.' WHERE key = 'footer_note' AND value LIKE '%تجريبية%'"); // footer_note_migrated
+
 const MIME = {
   '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
@@ -242,8 +245,13 @@ const server = http.createServer(async (req, res) => {
         const shipDel = pathname.match(/^\/app\/shipments\/(\d+)\/delete$/);
         if (shipDel && req.method === 'POST') {
           const id = Number(shipDel[1]);
-          run('DELETE FROM cash WHERE shipment_id = ?', id);
-          run('DELETE FROM pods WHERE shipment_id = ?', id);
+          const shipment = one('SELECT * FROM shipments WHERE id = ?', id);
+          if (!shipment) return redirect(res, '/app/shipments?err=' + encodeURIComponent('الشحنة غير موجودة'));
+          const cashRows = one('SELECT count(*) AS n FROM cash WHERE shipment_id = ?', id).n;
+          const podRows = one('SELECT count(*) AS n FROM pods WHERE shipment_id = ?', id).n;
+          if (cashRows || podRows) {
+            return redirect(res, '/app/shipments?err=' + encodeURIComponent(`الشحنة عليها ${podRows} إثبات تسليم و${cashRows} حركة نقدية، أرجعها بدل حذفها`));
+          }
           run('DELETE FROM tracking_events WHERE shipment_id = ?', id);
           run('DELETE FROM stops WHERE shipment_id = ?', id);
           run('DELETE FROM shipments WHERE id = ?', id);

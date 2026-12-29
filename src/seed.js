@@ -175,7 +175,7 @@ export function seed() {
   insSet.run('support_phone', '0100 445 2211');
   insSet.run('support_email', 'support@fleetos.app');
   insSet.run('support_hours', 'يوميًا من ٨ ص إلى ١٠ م');
-  insSet.run('footer_note', 'بيانات تجريبية للعرض.');
+  insSet.run('footer_note', 'كل الحقوق محفوظة.');
   insSet.run('warehouse_address', 'المنطقة الصناعية الأولى، ٦ أكتوبر، الجيزة');
 
   db.exec('COMMIT');

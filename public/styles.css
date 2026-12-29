@@ -3222,7 +3222,7 @@ table.data tbody tr:hover {
 
 /* ============================ Fleet OS additions ============================ */
 table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
-td.money, th.money, .money { white-space: nowrap; }
+td.money, th.money, .money, .plate { white-space: nowrap; }
 table.table th { text-align: start; font-weight: 500; color: var(--muted); font-size: 12.5px; padding: 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.table td { padding: 11px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
 table.table tr:last-child td { border-bottom: 0; }

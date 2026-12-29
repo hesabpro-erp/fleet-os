@@ -69,7 +69,7 @@ export function dashboardPage({ user, kpis, series, recent, mix, queue, flash, e
     <div class="card">
       <div class="card-head"><h3>آخر النشاط</h3><a class="link-more" href="/app/shipments">كل الشحنات ${icon('arrow', 14)}</a></div>
       ${table(['الشحنة', 'المدينة', 'الحالة', 'العميل'], recent.map((r) => `<tr>
-        <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a><div class="cell-muted">${esc(r.vehicle_type || 'بدون مركبة')} ${esc(plateText(r.plate, getLang()))}</div></td>
+        <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a><div class="cell-muted">${esc(r.vehicle_type || 'بدون مركبة')} <span class="plate">${esc(plateText(r.plate, getLang()))}</span></div></td>
         <td>${esc(r.to_city)}</td>
         <td>${badge(r.status)}</td>
         <td>${esc(r.company)}</td>
@@ -100,7 +100,7 @@ export function shipmentsPage({ user, rows, count, statuses, cities, customers =
       <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a><div class="cell-muted">${arDayMonth(r.created_at)}</div></td>
       <td>${esc(r.company)}</td>
       <td>${routeText(r.from_city, r.to_city)}</td>
-      <td>${esc(r.driver || '—')}<div class="cell-muted">${esc(plateText(r.plate, getLang()))}</div></td>
+      <td>${esc(r.driver || '—')}<div class="cell-muted"><span class="plate">${esc(plateText(r.plate, getLang()))}</span></div></td>
       <td>${num(r.parcels)}</td>
       <td class="money">${r.cod_amount ? money(r.cod_amount) : '—'}</td>
       <td>${badge(r.status)}</td>
@@ -136,7 +136,7 @@ export function shipmentPage({ user, row, stops, events, pod, cash, flash, error
         <div><span>العنوان</span><b>${esc(row.address)}</b></div>
         <div><span>الكراتين</span><b>${num(row.parcels)} · ${num(row.weight_kg)} كجم</b></div>
         <div><span>السائق</span><b>${esc(row.driver || 'لم يُسند')}</b></div>
-        <div><span>المركبة</span><b>${esc(row.vehicle_type || '—')} ${esc(plateText(row.plate, getLang()))}</b></div>
+        <div><span>المركبة</span><b>${esc(row.vehicle_type || '—')} <span class="plate">${esc(plateText(row.plate, getLang()))}</span></b></div>
         <div><span>الموعد</span><b>${arDateTime(row.promised_at)}</b></div>
         <div><span>التحصيل</span><b>${row.cod_amount ? money(row.cod_amount) : 'بدون تحصيل'}</b></div>
       </div>
@@ -166,7 +166,7 @@ export function dispatchPage({ user, rows, pipeline, flash, error }) {
       <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a></td>
       <td>${esc(r.company)}</td>
       <td>${esc(r.to_city)}</td>
-      <td>${esc(r.plate ? plateText(r.plate, getLang()) : 'لم تُسند')}<div class="cell-muted">${esc(r.driver || '')}</div></td>
+      <td><span class="plate">${esc(r.plate ? plateText(r.plate, getLang()) : 'لم تُسند')}</span><div class="cell-muted">${esc(r.driver || '')}</div></td>
       <td>${arDateTime(r.promised_at)}</td>
       <td>${badge(r.status)}</td>
     </tr>`))}
@@ -282,7 +282,7 @@ export function fleetPage({ user, rows, mix, statuses, filters, flash, error }) 
       </form>
     </div>
     ${table(['المركبة', 'النوع', 'الموديل', 'السائق', 'العداد', 'آخر صيانة', 'الحالة', ''], rows.map((v) => `<tr>
-      <td><b>${esc(v.code)}</b><div class="cell-muted">${esc(plateText(v.plate, getLang()))}</div></td>
+      <td><b>${esc(v.code)}</b><div class="cell-muted"><span class="plate">${esc(plateText(v.plate, getLang()))}</span></div></td>
       <td>${vehicleIcon(v.type, 15)} ${esc(v.type)}</td>
       <td>${esc(v.model)} <span class="cell-muted">${num(v.year)}</span></td>
       <td>${esc(v.driver || 'بدون سائق')}<div class="cell-muted">${esc(v.driver_phone || '')}</div></td>

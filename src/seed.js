@@ -36,9 +36,6 @@ export function seed() {
 
   // ---------------------------------------------------------------- users
   const insUser = db.prepare('INSERT INTO users (id, name, email, password_hash, role, job_title, phone, driver_id, customer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-  insUser.run(1, 'هشام الشريف', 'admin@fleetos.app', hashPassword('admin1234'), 'admin', 'مدير الحركة', '01004452211', null, null);
-  insUser.run(2, 'كريم شعبان', 'driver@fleetos.app', hashPassword('driver1234'), 'driver', 'سائق توصيل', '01122334455', 1, null);
-  insUser.run(3, 'سارة عطية', 'customer@fleetos.app', hashPassword('client1234'), 'customer', 'مسؤولة شحن', '01233445566', null, 1);
 
   // ---------------------------------------------------------------- drivers
   const insDriver = db.prepare('INSERT INTO drivers (id, name, phone, license_no, rating, trips, status, city, joined_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
@@ -71,6 +68,12 @@ export function seed() {
   for (let i = 1; i <= CUSTOMERS; i++) {
     insCustomer.run(i, i === 1 ? 'سارة عطية' : name(), i === 1 ? 'ماركت الأسرة' : `${pick(COMPANIES)} ${pick(['- فرع', 'للبيع', 'ش.م.م', ''])}`.trim(), phone(), pick(CITIES), 0, 0);
   }
+
+  // Users reference a driver and a customer row, so they are created after both exist.
+  // (The FK on users.customer_id is enforced on a fresh database.)
+  insUser.run(1, 'هشام الشريف', 'admin@fleetos.app', hashPassword('admin1234'), 'admin', 'مدير الحركة', '01004452211', null, null);
+  insUser.run(2, 'كريم شعبان', 'driver@fleetos.app', hashPassword('driver1234'), 'driver', 'سائق توصيل', '01122334455', 1, null);
+  insUser.run(3, 'سارة عطية', 'customer@fleetos.app', hashPassword('client1234'), 'customer', 'مسؤولة شحن', '01233445566', null, 1);
 
   // ---------------------------------------------------------------- shipments
   const insShip = db.prepare(`INSERT INTO shipments (id, code, customer_id, vehicle_id, driver_id, from_city, to_city, address, parcels, weight_kg, cod_amount, fee, status, promised_at, delivered_at, created_at)

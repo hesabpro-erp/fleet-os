@@ -444,7 +444,9 @@ async function handleRequest(req, res) {
 
         if (pathname === '/app/shipments') {
           const filters = { status: url.searchParams.get('status') || '', city: url.searchParams.get('city') || '', q: url.searchParams.get('q') || '' };
-          const res1 = q.shipmentList({ ...filters, limit: 24 });
+          const asked = Number(url.searchParams.get('limit') || 24);
+          const limit = Math.min(600, Math.max(24, Number.isFinite(asked) ? asked : 24));
+          const res1 = q.shipmentList({ ...filters, limit });
           sendHtml(res, app.shipmentsPage({
             user, rows: res1.rows, count: res1.count, filters,
             customers: all('SELECT id, company FROM customers ORDER BY company LIMIT 60'),

@@ -102,13 +102,23 @@ export function dashboardPage({ user, kpis, series, recent, mix, queue, flash, e
 export function shipmentsPage({ user, rows, count, statuses, cities, customers = [], filters, flash, error }) {
   const content = `
   <div class="card">
-    <div class="card-head"><h3>${num(count)} ${getLang() === 'en' ? 'Shipments' : 'شحنة'}</h3><span class="muted">${getLang() === 'en' ? 'Newest first' : 'آخر التحديثات أولًا'}</span></div>
+    <div class="card-head"><h3>${num(count)} ${getLang() === 'en' ? 'Shipments' : 'شحنة'}</h3><span class="muted">${rows.length < count
+      ? (getLang() === 'en' ? `showing the first ${num(rows.length)} of ${num(count)}, narrow the filter` : `بتعرض أول ${num(rows.length)} من ${num(count)}، ضيّق الفلتر`)
+      : (getLang() === 'en' ? 'Newest first' : 'آخر التحديثات أولًا')}</span></div>
     <form class="filters" method="get" action="/app/shipments">
       <div class="search-box">${icon('search', 16)}<input name="q" value="${esc(filters.q)}" placeholder="ابحث برقم الشحنة أو العنوان أو العميل" /></div>
       <select name="status"><option value="">كل الحالات</option>${statuses.map((s) => `<option value="${esc(s)}"${filters.status === s ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>
       <select name="city"><option value="">كل المدن</option>${cities.map((c) => `<option value="${esc(c)}"${filters.city === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
       <button class="btn btn-primary btn-sm" type="submit">تطبيق</button>
     </form>
+    ${rows.length < count && rows.length < 600 ? (() => {
+      const more = new URLSearchParams();
+      if (filters.q) more.set('q', filters.q);
+      if (filters.status) more.set('status', filters.status);
+      if (filters.city) more.set('city', filters.city);
+      more.set('limit', String(Math.min(600, rows.length * 2)));
+      return `<div style="padding:0 0 14px"><a class="btn btn-sm btn-outline" href="/app/shipments?${more.toString()}">${getLang() === 'en' ? `Show ${Math.min(600, rows.length * 2)} rows` : `اعرض ${num(Math.min(600, rows.length * 2))} صف`}</a></div>`;
+    })() : ''}
     ${table(['الشحنة', 'العميل', 'المسار', 'السائق', 'الكراتين', 'التحصيل', 'الحالة', ''], rows.map((r) => `<tr>
       <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a><div class="cell-muted">${arDayMonth(r.created_at)}</div></td>
       <td>${r.company ? esc(r.company) : `<span class="badge badge-bad">${getLang() === 'en' ? 'Missing customer' : 'عميل غير موجود'}</span>`}</td>
@@ -287,7 +297,9 @@ export function fleetPage({ user, rows, mix, statuses, filters, flash, error }) 
   const content = `
   ${kpiGrid(mix.map((m) => [m.type, num(m.n), `${num(m.active)} نشطة`]))}
   <div class="card">
-    <div class="card-head"><h3>المركبات</h3>
+    <div class="card-head"><h3>المركبات</h3><span class="muted">${rows.total != null && rows.length < rows.total
+      ? (getLang() === 'en' ? `showing the first ${num(rows.length)} of ${num(rows.total)}` : `بتعرض أول ${num(rows.length)} من ${num(rows.total)}`)
+      : ''}</span>
       <form class="filters" method="get" action="/app/fleet">
         <select name="status"><option value="">كل الحالات</option>${statuses.map((s) => `<option value="${esc(s)}"${filters.status === s ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>
         <button class="btn btn-primary btn-sm" type="submit">تصفية</button>

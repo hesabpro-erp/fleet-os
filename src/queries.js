@@ -1,3 +1,5 @@
+import { matchRows } from './match.js';
+import { translateText } from './i18n.js';
 import { one, all } from './db.js';
 
 export function kpis() {
@@ -45,14 +47,15 @@ export function shipmentList({ status = '', city = '', q = '', limit = 24, offse
   const params = [];
   if (status) { where.push('s.status = ?'); params.push(status); }
   if (city) { where.push('s.to_city = ?'); params.push(city); }
-  if (q) { where.push('(s.code LIKE ? OR s.address LIKE ? OR c.company LIKE ?)'); params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
   const rows = all(
     `SELECT s.*, c.company, d.name AS driver, v.plate, v.type AS vehicle_type FROM shipments s
      LEFT JOIN customers c ON c.id = s.customer_id LEFT JOIN drivers d ON d.id = s.driver_id LEFT JOIN vehicles v ON v.id = s.vehicle_id
-     WHERE ${where.join(' AND ')} ORDER BY s.id DESC LIMIT ? OFFSET ?`, ...params, limit, offset
+     WHERE ${where.join(' AND ')} ORDER BY s.id DESC`, ...params
   );
-  const count = one(`SELECT count(*) AS n FROM shipments s LEFT JOIN customers c ON c.id = s.customer_id WHERE ${where.join(' AND ')}`, ...params).n;
-  return { rows, count };
+  // The search compares against what the row prints, in either language, and the
+  // count is the number of matches, not the number of rows the page shows.
+  const matched = matchRows(rows, q, (v) => translateText(String(v == null ? '' : v), 'en'));
+  return { rows: matched.slice(offset, offset + limit), count: matched.length };
 }
 
 export function statusMix() {
@@ -132,10 +135,13 @@ export function cashSummary() {
 export function fleetList({ status = '', limit = 20 } = {}) {
   const where = status ? 'WHERE v.status = ?' : '';
   const params = status ? [status] : [];
-  return all(
+  const rows = all(
     `SELECT v.*, d.name AS driver, d.phone AS driver_phone FROM vehicles v LEFT JOIN drivers d ON d.id = v.driver_id
-     ${where} ORDER BY v.id LIMIT ?`, ...params, limit
+     ${where} ORDER BY v.id`, ...params
   );
+  const shown = rows.slice(0, limit);
+  shown.total = rows.length;
+  return shown;
 }
 
 export function fleetMix() {

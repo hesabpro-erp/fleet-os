@@ -101,6 +101,8 @@ export function dashboardPage({ user, kpis, series, recent, mix, queue, flash, e
 // ------------------------------------------------------------------ shipments
 // One pager for every list: previous, next, the page you are on and the number of
 // pages, carrying the current filters and the language so page 3 stays filtered.
+import { unit } from '../plural.js';
+
 export function pager({ page, pageSize, total, filters = {}, base }) {
   const pages = Math.max(1, Math.ceil((total || 0) / pageSize));
   if (pages <= 1) return '';
@@ -122,12 +124,12 @@ export function pager({ page, pageSize, total, filters = {}, base }) {
   return `<div class="pager" style="display:flex;gap:10px;align-items:center;justify-content:center;padding:14px 0">${prev}<span class="muted">${label(page)}</span>${next}</div>`;
 }
 
+const SHIPMENT_FORMS = { one: 'شحنة', two: 'شحنتان', few: 'شحنات', many: 'شحنة', enOne: 'shipment', enMany: 'shipments' };
+
 export function shipmentsPage({ user, rows, count, page = 1, pageSize = 24, statuses, cities, customers = [], filters, flash, error }) {
   const content = `
   <div class="card">
-    <div class="card-head"><h3>${getLang() === 'en' ? 'Shipments' : 'الشحنات'}</h3><span class="muted">${rows.length < count
-      ? `${num(rows.length)} / ${num(count)} · ${num((page - 1) * pageSize + 1)}–${num((page - 1) * pageSize + rows.length)}`
-      : num(count)}</span></div>
+    <div class="card-head"><h3>${getLang() === 'en' ? 'Shipments' : 'الشحنات'} · ${esc(count === 2 && getLang() !== 'en' ? unit(count, SHIPMENT_FORMS) : `${num(count)} ${unit(count, { ...SHIPMENT_FORMS, english: getLang() === 'en' })}`)}</h3><span class="muted">${getLang() === 'en' ? `showing ${num(rows.length)} of ${num(count)}` : `بتعرض ${num(rows.length)} من ${num(count)}`}</span></div>
     <form class="filters" method="get" action="/app/shipments">
       <div class="search-box">${icon('search', 16)}<input name="q" value="${esc(filters.q)}" placeholder="ابحث برقم الشحنة أو العنوان أو العميل" /></div>
       <select name="status"><option value="">كل الحالات</option>${statuses.map((s) => `<option value="${esc(s)}"${filters.status === s ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>

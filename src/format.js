@@ -7,12 +7,36 @@ const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربع�
 
 const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
+// Every stored timestamp is formatted in the business timezone, never the host's.
+export const TZ = 'Africa/Cairo';
+const ZONE_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short',
+});
+const WEEKDAY = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+export function zoneParts(input) {
+  if (typeof input === 'string') {
+    const m = input.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+    const hasZone = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(input);
+    if (m && !hasZone) {
+      const wd = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay();
+      return { y: +m[1], m: +m[2], d: +m[3], h: +(m[4] || 0), min: +(m[5] || 0), wd };
+    }
+  }
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return null;
+  const p = {};
+  for (const part of ZONE_FMT.formatToParts(d)) if (part.type !== 'literal') p[part.type] = part.value;
+  return { y: Number(p.year), m: Number(p.month), d: Number(p.day), h: Number(p.hour), min: Number(p.minute), wd: WEEKDAY[p.weekday] };
+}
+
+
 export function num(value) {
   return nf.format(Number(value || 0));
 }
 
 export function money(value) {
-  return `${nf.format(Math.round(Number(value || 0)))} ج.م`;
+  return `${nf.format(Math.round(Number(value || 0)))}\u00A0ج.م`;
 }
 
 export function pct(value) {
@@ -39,22 +63,22 @@ export function arWeekday(iso) {
 }
 
 export function arDate(input) {
-  const d = new Date(input);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  const z = zoneParts(input);
+  return z ? `${z.d} ${MONTHS[z.m - 1]} ${z.y}` : '—';
 }
 
 export function arTime(input) {
-  const d = new Date(input);
-  const h = d.getHours();
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  const suffix = h < 12 ? 'ص' : 'م';
-  const hour = h % 12 === 0 ? 12 : h % 12;
-  return `${hour}:${mm} ${suffix}`;
+  const z = zoneParts(input);
+  if (!z) return '—';
+  const suffix = z.h < 12 ? 'ص' : 'م';
+  const hour = z.h % 12 === 0 ? 12 : z.h % 12;
+  return `${hour}:${String(z.min).padStart(2, '0')} ${suffix}`;
 }
 
 export function arDateTime(input) {
-  const d = new Date(input);
-  return `${arDayMonth(d.toISOString())} · ${arTime(d)}`;
+  const z = zoneParts(input);
+  if (!z) return '—';
+  return `${z.d} ${MONTHS[z.m - 1]} · ${arTime(input)}`;
 }
 
 export function minutesAgo(input) {
@@ -66,3 +90,15 @@ export function minutesAgo(input) {
 }
 
 export { MONTHS, DAYS };
+
+const PLATE_LETTERS = { 'أ': 'A', 'ب': 'B', 'ج': 'J', 'د': 'D', 'س': 'S', 'ص': 'S', 'ع': 'A', 'ط': 'T', 'ق': 'Q', 'ك': 'K', 'م': 'M', 'ن': 'N', 'ه': 'H', 'و': 'W', 'ي': 'Y' };
+
+export function plateText(plate, lang = 'ar') {
+  const raw = String(plate || '').trim();
+  if (!raw) return '—';
+  if (lang !== 'en') return raw;
+  const digits = raw.match(/\d+\s*$/)?.[0] || '';
+  const letters = raw.replace(/\s*\d+\s*$/, '').trim();
+  const latin = letters.split(/\s+/).map((c) => PLATE_LETTERS[c] || c).join('');
+  return `${latin} ${digits}`.trim();
+}

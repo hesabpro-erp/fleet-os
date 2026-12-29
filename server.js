@@ -45,6 +45,11 @@ function currentUser(req) {
   return one('SELECT * FROM users WHERE id = ?', session.uid) || null;
 }
 
+const VEHICLE_STATUS = ['نشطة', 'صيانة', 'متوقفة'];
+const VEHICLE_TYPES = ['موتوسيكل', 'فان', 'نقل', 'تريلا', 'مبرد'];
+const SHIPMENT_STATUS = ['جديدة', 'تم التوزيع', 'في الطريق', 'متأخرة', 'مرتجع', 'تم التسليم'];
+const CASH_STATUS = ['معلق', 'محصل'];
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
@@ -179,8 +184,26 @@ const server = http.createServer(async (req, res) => {
       if (!user) return redirect(res, `/login?next=${encodeURIComponent(pathname)}`);
       if (user.role !== 'admin' && user.role !== 'driver') return redirect(res, homeFor(user));
       const driverId = user.driver_id ? user.driver_id : 1;
-      sendHtml(res, driverAppPage(q.driverHome(driverId)));
+      const flash = url.searchParams.get('msg') || '';
+      sendHtml(res, driverAppPage({ ...q.driverHome(driverId), flash }));
       return;
+    }
+
+    if (pathname === '/m/driver/confirm' && req.method === 'POST') {
+      if (!user) return redirect(res, `/login?next=${encodeURIComponent('/m/driver')}`);
+      if (user.role !== 'admin' && user.role !== 'driver') return redirect(res, homeFor(user));
+      const driverId = user.driver_id ? user.driver_id : 1;
+      const body = await readBody(req);
+      const shipmentId = Number(body.get('shipment_id') || 0);
+      const shipment = shipmentId ? one('SELECT * FROM shipments WHERE id = ? AND driver_id = ?', shipmentId, driverId) : null;
+      if (!shipment || !['في الطريق', 'متأخرة', 'تم التوزيع'].includes(shipment.status)) {
+        return redirect(res, '/m/driver?msg=' + encodeURIComponent('لا توجد شحنة قابلة للتسليم'));
+      }
+      const delivered = 'تم التسليم';
+      if (!SHIPMENT_STATUS.includes(delivered)) return redirect(res, '/m/driver');
+      run("UPDATE shipments SET status = ?, delivered_at = datetime('now') WHERE id = ? AND driver_id = ?", delivered, shipmentId, driverId);
+      run("INSERT INTO tracking_events (shipment_id, at, label, note) VALUES (?, datetime('now'), ?, ?)", shipmentId, delivered, 'تم التسليم من تطبيق السائق');
+      return redirect(res, '/m/driver?msg=' + encodeURIComponent(`تم تسليم الشحنة ${shipment.code}`));
     }
 
     if (pathname === '/m/customer') {
@@ -229,12 +252,17 @@ const server = http.createServer(async (req, res) => {
 
         if (pathname === '/app/fleet' && req.method === 'POST') {
           const body = await readBody(req);
+          const postedStatus = String(body.get('status') || 'نشطة');
+          const postedType = String(body.get('type') || 'فان');
+          if (!VEHICLE_STATUS.includes(postedStatus) || !VEHICLE_TYPES.includes(postedType)) {
+            return redirect(res, '/app/fleet?err=' + encodeURIComponent('قيمة غير مسموحة في النوع أو الحالة'));
+          }
           const nextId = one('SELECT coalesce(max(id), 0) + 1 AS n FROM vehicles').n;
           run(`INSERT INTO vehicles (id, code, plate, type, model, year, capacity_kg, status, driver_id, odometer, last_service, photo)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, date('now'), '')`,
-            nextId, 'VH-' + (100 + nextId), String(body.get('plate') || ''), String(body.get('type') || 'فان'),
+            nextId, 'VH-' + (100 + nextId), String(body.get('plate') || ''), postedType,
             String(body.get('model') || ''), Number(body.get('year') || 2024), Number(body.get('capacity_kg') || 1200),
-            String(body.get('status') || 'نشطة'), Number(body.get('odometer') || 0));
+            postedStatus, Number(body.get('odometer') || 0));
           return redirect(res, '/app/fleet?msg=' + encodeURIComponent('تمت إضافة المركبة'));
         }
 

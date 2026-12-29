@@ -1,4 +1,5 @@
 import { esc, icon, appShell, vehicleIcon, getLang } from './layout.js';
+import { plateText } from '../format.js';
 import { num, money, pct, arDayMonth, arTime, minutesAgo, arDateTime } from '../format.js';
 
 function kpiGrid(items) {
@@ -11,17 +12,17 @@ function kpiGrid(items) {
 
 function bars(series) {
   const max = Math.max(...series.map((s) => Math.max(s.deliveries, s.created)), 1);
+  const marks = [0, Math.floor((series.length - 1) / 2), series.length - 1];
   return `<div class="ch">
     <div class="ch-line">
       ${series.map((s) => `<div class="ch-col">
         <div class="ch-pair">
-          <i class="ch-a" style="height:${Math.max(4, Math.round((s.deliveries / max) * 100))}%" title="تسليمات ${num(s.deliveries)}"></i>
-          <i class="ch-b" style="height:${Math.max(3, Math.round((s.created / max) * 100))}%" title="شحنات جديدة ${num(s.created)}"></i>
+          <i class="ch-a" style="height:${Math.max(4, Math.round((s.deliveries / max) * 100))}%" title="${esc(arDayMonth(s.day))} · تسليمات ${num(s.deliveries)}"></i>
+          <i class="ch-b" style="height:${Math.max(3, Math.round((s.created / max) * 100))}%" title="${esc(arDayMonth(s.day))} · شحنات جديدة ${num(s.created)}"></i>
         </div>
       </div>`).join('')}
     </div>
-    <div class="ch-axis">${[...new Set([0, Math.floor((series.length - 1) / 2), series.length - 1])]
-      .map((i, n) => `<span${n === 1 ? ' class="mid"' : ''}>${arDayMonth(series[i].day)}</span>`).join('')}</div>
+    <div class="ch-axis mini-axis">${marks.map((i) => `<span>${esc(arDayMonth(series[i].day))}</span>`).join('')}</div>
     <div class="ch-legend"><span><i class="ch-swatch ch-a"></i> تسليمات</span><span><i class="ch-swatch ch-b"></i> شحنات جديدة</span></div>
   </div>`;
 }
@@ -30,6 +31,11 @@ const STATUS_CLASS = {
   'تم التسليم': 'ok', 'في الطريق': 'info', 'جديدة': 'soft', 'تم التوزيع': 'soft', 'متأخرة': 'bad', 'مرتجع': 'warn',
   'نشطة': 'ok', 'صيانة': 'warn', 'متوقفة': 'bad', 'محصل': 'ok', 'معلق': 'warn', 'مؤكد': 'ok', 'بانتظار التأكيد': 'warn', 'تمت': 'ok',
 };
+function routeText(from, to) {
+  const f = esc(from); const t = esc(to);
+  return getLang() === 'en' ? `From ${f}, to ${t}` : `من ${f} إلى ${t}`;
+}
+
 function badge(text) {
   return `<span class="badge badge-${STATUS_CLASS[text] || 'soft'}">${esc(text)}</span>`;
 }
@@ -53,7 +59,7 @@ export function dashboardPage({ user, kpis, series, recent, mix, queue, flash, e
   ${kpiGrid([
     ['مركبة نشطة', num(kpis.vehicles), 'من أسطول 78 مركبة'],
     ['تسليم اليوم', num(kpis.today), 'محدّث من سجل التسليم'],
-    ['في الموعد', pct(kpis.rate), 'آخر ١٤ يوم'],
+    ['في الموعد', pct(kpis.rate), 'من سجل التوصيل'],
   ])}
   <div class="card">
     <div class="card-head"><h3>الأداء خلال ١٤ يوم</h3><span class="muted">تسليمات وشحنات جديدة كل يوم</span></div>
@@ -63,7 +69,7 @@ export function dashboardPage({ user, kpis, series, recent, mix, queue, flash, e
     <div class="card">
       <div class="card-head"><h3>آخر النشاط</h3><a class="link-more" href="/app/shipments">كل الشحنات ${icon('arrow', 14)}</a></div>
       ${table(['الشحنة', 'المدينة', 'الحالة', 'العميل'], recent.map((r) => `<tr>
-        <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a><div class="cell-muted">${esc(r.vehicle_type || 'بدون مركبة')} ${esc(r.plate || '')}</div></td>
+        <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a><div class="cell-muted">${esc(r.vehicle_type || 'بدون مركبة')} ${esc(plateText(r.plate, getLang()))}</div></td>
         <td>${esc(r.to_city)}</td>
         <td>${badge(r.status)}</td>
         <td>${esc(r.company)}</td>
@@ -93,10 +99,10 @@ export function shipmentsPage({ user, rows, count, statuses, cities, customers =
     ${table(['الشحنة', 'العميل', 'المسار', 'السائق', 'الكراتين', 'التحصيل', 'الحالة', ''], rows.map((r) => `<tr>
       <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a><div class="cell-muted">${arDayMonth(r.created_at)}</div></td>
       <td>${esc(r.company)}</td>
-      <td>${esc(r.from_city)} ← ${esc(r.to_city)}</td>
-      <td>${esc(r.driver || '—')}<div class="cell-muted">${esc(r.plate || '')}</div></td>
+      <td>${routeText(r.from_city, r.to_city)}</td>
+      <td>${esc(r.driver || '—')}<div class="cell-muted">${esc(plateText(r.plate, getLang()))}</div></td>
       <td>${num(r.parcels)}</td>
-      <td>${r.cod_amount ? money(r.cod_amount) : '—'}</td>
+      <td class="money">${r.cod_amount ? money(r.cod_amount) : '—'}</td>
       <td>${badge(r.status)}</td>
       <td><form method="post" action="/app/shipments/${r.id}/delete" data-confirm="${confirmText('shipment')}">
         <button class="btn btn-sm btn-outline" type="submit">${getLang() === 'en' ? 'Delete' : 'حذف'}</button></form></td>
@@ -126,11 +132,11 @@ export function shipmentPage({ user, row, stops, events, pod, cash, flash, error
       <div class="card-head"><h3>شحنة ${esc(row.code)}</h3>${badge(row.status)}</div>
       <div class="detail-meta">
         <div><span>العميل</span><b>${esc(row.company)}</b></div>
-        <div><span>المسار</span><b>${esc(row.from_city)} ← ${esc(row.to_city)}</b></div>
+        <div><span>المسار</span><b>${routeText(row.from_city, row.to_city)}</b></div>
         <div><span>العنوان</span><b>${esc(row.address)}</b></div>
         <div><span>الكراتين</span><b>${num(row.parcels)} · ${num(row.weight_kg)} كجم</b></div>
         <div><span>السائق</span><b>${esc(row.driver || 'لم يُسند')}</b></div>
-        <div><span>المركبة</span><b>${esc(row.vehicle_type || '—')} ${esc(row.plate || '')}</b></div>
+        <div><span>المركبة</span><b>${esc(row.vehicle_type || '—')} ${esc(plateText(row.plate, getLang()))}</b></div>
         <div><span>الموعد</span><b>${arDateTime(row.promised_at)}</b></div>
         <div><span>التحصيل</span><b>${row.cod_amount ? money(row.cod_amount) : 'بدون تحصيل'}</b></div>
       </div>
@@ -160,7 +166,7 @@ export function dispatchPage({ user, rows, pipeline, flash, error }) {
       <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a></td>
       <td>${esc(r.company)}</td>
       <td>${esc(r.to_city)}</td>
-      <td>${esc(r.plate || 'لم تُسند')}<div class="cell-muted">${esc(r.driver || '')}</div></td>
+      <td>${esc(r.plate ? plateText(r.plate, getLang()) : 'لم تُسند')}<div class="cell-muted">${esc(r.driver || '')}</div></td>
       <td>${arDateTime(r.promised_at)}</td>
       <td>${badge(r.status)}</td>
     </tr>`))}
@@ -249,14 +255,14 @@ export function cashPage({ user, rows, summary, flash, error }) {
   <div class="grid-2">
     <div class="card">
       <div class="card-head"><h3>التحصيل حسب السائق</h3></div>
-      ${table(['السائق', 'إجمالي', 'معلق'], summary.byDriver.map((d) => `<tr><td>${esc(d.driver)}</td><td>${money(d.total)}</td><td>${money(d.held)}</td></tr>`))}
+      ${table(['السائق', 'إجمالي', 'معلق'], summary.byDriver.map((d) => `<tr><td>${esc(d.driver)}</td><td class="money">${money(d.total)}</td><td class="money">${money(d.held)}</td></tr>`))}
     </div>
     <div class="card">
       <div class="card-head"><h3>آخر التحصيلات</h3></div>
       ${table(['الشحنة', 'السائق', 'المبلغ', 'الحالة'], rows.map((c) => `<tr>
         <td><a href="/app/shipment/${c.shipment_id}"><b>${esc(c.code)}</b></a></td>
         <td>${esc(c.driver)}</td>
-        <td>${money(c.amount)}</td>
+        <td class="money">${money(c.amount)}</td>
         <td>${badge(c.status)}</td>
       </tr>`))}
     </div>
@@ -276,7 +282,7 @@ export function fleetPage({ user, rows, mix, statuses, filters, flash, error }) 
       </form>
     </div>
     ${table(['المركبة', 'النوع', 'الموديل', 'السائق', 'العداد', 'آخر صيانة', 'الحالة', ''], rows.map((v) => `<tr>
-      <td><b>${esc(v.code)}</b><div class="cell-muted">${esc(v.plate)}</div></td>
+      <td><b>${esc(v.code)}</b><div class="cell-muted">${esc(plateText(v.plate, getLang()))}</div></td>
       <td>${vehicleIcon(v.type, 15)} ${esc(v.type)}</td>
       <td>${esc(v.model)} <span class="cell-muted">${num(v.year)}</span></td>
       <td>${esc(v.driver || 'بدون سائق')}<div class="cell-muted">${esc(v.driver_phone || '')}</div></td>
@@ -314,8 +320,8 @@ export function customersPage({ user, rows, flash, error }) {
       <td>${esc(c.city)}</td>
       <td dir="ltr" style="text-align:right">${esc(c.phone)}</td>
       <td>${num(c.orders)}</td>
-      <td>${money(c.spend)}</td>
-      <td>${c.balance ? money(c.balance) : '—'}</td>
+      <td class="money">${money(c.spend)}</td>
+      <td class="money">${c.balance ? money(c.balance) : '—'}</td>
     </tr>`))}
   </div>`;
   return appShell({ user, title: 'العملاء', subtitle: 'تجار وعملاء الشحن', active: '/app/customers', content, flash, error });
@@ -336,7 +342,7 @@ export function reportsPage({ user, byCity, byDriver, byDay, flash, error }) {
   </div>
   <div class="card">
     <div class="card-head"><h3>آخر ٨ أيام</h3></div>
-    ${table(['اليوم', 'تسليمات', 'رسوم'], byDay.map((d) => `<tr><td>${arDayMonth(d.day)}</td><td>${num(d.n)}</td><td>${money(d.fees)}</td></tr>`))}
+    ${table(['اليوم', 'تسليمات', 'رسوم'], byDay.map((d) => `<tr><td>${arDayMonth(d.day)}</td><td>${num(d.n)}</td><td class="money">${money(d.fees)}</td></tr>`))}
   </div>`;
   return appShell({ user, title: 'التقارير', subtitle: 'أداء التسليم والتحصيل', active: '/app/reports', content, flash, error });
 }

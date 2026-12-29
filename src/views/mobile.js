@@ -1,7 +1,7 @@
-import { esc, icon, doc, logoMark } from './layout.js';
-import { num, money, arTime } from '../format.js';
+import { esc, icon, doc, logoMark, getLang } from './layout.js';
+import { num, money, arTime, plateText } from '../format.js';
 
-function frame({ role, title, rows, cta, tabs, note }) {
+function frame({ role, title, rows, cta, tabs, note, ctaForm, ctaOff = false }) {
   return `<div class="mobile-stage">
   <div class="mobile-wrap">
     <div class="mobile-note">${esc(note)}</div>
@@ -18,7 +18,10 @@ function frame({ role, title, rows, cta, tabs, note }) {
             <b>${esc(value)}</b>
           </div>`).join('')}
         </div>
-        <div class="phone-cta">${esc(cta)}</div>
+        ${ctaForm ? `<form method="post" action="${esc(ctaForm.action)}">
+          <input type="hidden" name="shipment_id" value="${esc(String(ctaForm.shipmentId))}" />
+          <button class="phone-cta" type="submit">${esc(cta)}</button>
+        </form>` : `<div class="phone-cta${ctaOff ? ' is-off' : ''}">${esc(cta)}</div>`}
         <nav class="phone-tabs">
           ${tabs.map(([ico, label, on]) => `<span class="${on ? 'on' : ''}">${icon(ico, 18)}<em>${esc(label)}</em></span>`).join('')}
         </nav>
@@ -28,20 +31,22 @@ function frame({ role, title, rows, cta, tabs, note }) {
 </div>`;
 }
 
-export function driverAppPage({ driver, queue, done, cash, vehicle }) {
+export function driverAppPage({ driver, queue, done, cash, vehicle, flash = '' }) {
   const first = queue[0];
   const rows = [
-    ['route', first ? `رحلة ${first.code}` : 'رحلة اليوم', first ? `${num(queue.length)} محطة` : 'لا رحلات'],
-    ['pin', 'محطات الرحلة', `${num(first ? first.parcels : 0)} كرتونة`],
+    ['route', first ? `رحلة ${first.code}` : 'رحلة اليوم', first ? (queue.length === 1 ? 'محطة واحدة' : `${num(queue.length)} محطات`) : 'لا رحلات'],
+    ['pin', 'محطات الرحلة', first && first.parcels === 1 ? 'كرتونة واحدة' : `${num(first ? first.parcels : 0)} كراتين`],
     ['doc', 'توقيع المستلم', 'جاهز'],
-    ['flag', 'بلاغ عطل', vehicle ? vehicle.plate : '—'],
+    ['car', 'المركبة', vehicle ? `${vehicle.type} · ${plateText(vehicle.plate, getLang())}` : '—'],
   ];
   const body = frame({
     role: 'السائق',
     rows,
-    cta: 'أكد التسليم',
+    cta: first ? 'أكد التسليم' : 'لا رحلات اليوم',
+    ctaOff: !first,
     tabs: [['gauge', 'الرحلة', true], ['box', 'الشحنات', false], ['pin', 'الخريطة', false], ['user', 'حسابي', false]],
-    note: `تسليمات اليوم: ${num(done)} · نقدية معلقة: ${money(cash)}`,
+    note: flash || `تسليمات اليوم: ${num(done)} · نقدية معلقة: ${money(cash)}`,
+    ctaForm: first ? { action: '/m/driver/confirm', shipmentId: first.id } : null,
   });
   return doc({ title: 'تطبيق السائق · Fleet OS', description: 'تطبيق السائق', body: `<div class="mobile-page">${body}</div>` });
 }
@@ -50,7 +55,7 @@ export function customerAppPage({ customer, live, history, spend }) {
   const s = live[0] || history[0];
   const rows = [
     ['box', s ? `شحنة ${s.code}` : 'لا شحنة حالية', s ? s.status : '—'],
-    ['route', 'المسار', s ? `${s.from_city} ← ${s.to_city}` : '—'],
+    ['route', 'المسار', s ? (getLang() === 'en' ? `From ${s.from_city}, to ${s.to_city}` : `من ${s.from_city} إلى ${s.to_city}`) : '—'],
     ['clock', 'الوصول', s ? arTime(s.promised_at) : '—'],
     ['phone', 'تواصل مع السائق', s && s.driver ? s.driver : '—'],
   ];
@@ -59,7 +64,7 @@ export function customerAppPage({ customer, live, history, spend }) {
     rows,
     cta: 'تبع الشحنة',
     tabs: [['box', 'شحناتي', true], ['pin', 'التتبع', false], ['doc', 'الفواتير', false], ['user', 'حسابي', false]],
-    note: `${customer.company} · ${num(history.length)} شحنة حديثة · ${money(spend)} رسوم`,
+    note: `${customer.company} · ${history.length === 1 ? 'شحنة حديثة واحدة' : `${num(history.length)} شحنات حديثة`} · رسوم ${money(spend)}`,
   });
   return doc({ title: 'تطبيق العميل · Fleet OS', description: 'تطبيق العميل', body: `<div class="mobile-page">${body}</div>` });
 }

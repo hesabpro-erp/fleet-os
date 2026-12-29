@@ -22,16 +22,14 @@ const COPY = {
     bullets: ['ثلاث صلاحيات: مدير حركة، سائق، عميل', 'بيانات شحن حقيقية على القاعدة', 'تطبيقين للموبايل: السائق والعميل'],
     title: 'تسجيل الدخول', note: 'ادخل بحسابك أو جرّب واحد من حسابات العرض.',
     email: 'البريد الإلكتروني', password: 'كلمة المرور', submit: 'دخول', demoHead: 'حسابات العرض',
-    foot: 'الصلاحيات مفروضة على السيرفر: كل دور بيشوف شاشته وبس.',
   },
   en: {
     hero: 'Your whole fleet<br />on one screen',
     sub: 'Dispatch shipments to drivers, follow every vehicle, and capture proof of delivery and collection in one place.',
     stats: ['Active vehicles', 'Deliveries today', 'On time'],
-    bullets: ['Three roles: dispatch manager, driver, customer', 'Real shipping data in the database', 'Two phone apps: driver and customer'],
+    bullets: ['Three roles: dispatch manager, driver, customer', 'Live shipment and vehicle tracking', 'Two phone apps: driver and customer'],
     title: 'Sign in', note: 'Sign in with your account or use one of the demo accounts.',
     email: 'Email', password: 'Password', submit: 'Sign in', demoHead: 'Demo accounts',
-    foot: 'Roles are enforced on the server: each role sees only its own screens.',
   },
 };
 
@@ -74,10 +72,9 @@ export function loginPage({ kpis, error = '', email = '' }) {
       <div class="demo-accounts">
         <h4>${c.demoHead}</h4>
         ${demos.map(([role, mail, pass, note], i) => `<a class="demo-btn" href="/login/demo/${['admin', 'driver', 'customer'][i]}">
-          <b>${esc(role)}</b><span dir="ltr">${esc(mail)} · ${esc(pass)}</span><em>${esc(note)}</em>
+          <b>${esc(role)}</b><span dir="ltr" class="cred-line"><bdi>${esc(mail)}</bdi><span class="cred-sep"> · </span><bdi>${esc(pass)}</bdi></span><em>${esc(note)}</em>
         </a>`).join('')}
       </div>
-      <p class="auth-note">${c.foot}</p>
     </div>
   </main>
 </div>`;

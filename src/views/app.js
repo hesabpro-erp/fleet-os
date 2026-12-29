@@ -99,11 +99,34 @@ export function dashboardPage({ user, kpis, series, recent, mix, queue, flash, e
 }
 
 // ------------------------------------------------------------------ shipments
-export function shipmentsPage({ user, rows, count, statuses, cities, customers = [], filters, flash, error }) {
+// One pager for every list: previous, next, the page you are on and the number of
+// pages, carrying the current filters and the language so page 3 stays filtered.
+export function pager({ page, pageSize, total, filters = {}, base }) {
+  const pages = Math.max(1, Math.ceil((total || 0) / pageSize));
+  if (pages <= 1) return '';
+  const link = (target) => {
+    const qs = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) if (value) qs.set(key, value);
+    if (target > 1) qs.set('page', String(target));
+    if (getLang() === 'en') qs.set('lang', 'en');
+    const q = qs.toString();
+    return q ? `${base}?${q}` : base;
+  };
+  const label = (p) => (getLang() === 'en' ? `Page ${num(p)} of ${num(pages)}` : `صفحة ${num(p)} من ${num(pages)}`);
+  const prev = page > 1
+    ? `<a class="btn btn-sm btn-outline" href="${link(page - 1)}">${getLang() === 'en' ? 'Previous' : 'السابق'}</a>`
+    : `<span class="btn btn-sm btn-outline" aria-disabled="true" style="opacity:.45;pointer-events:none">${getLang() === 'en' ? 'Previous' : 'السابق'}</span>`;
+  const next = page < pages
+    ? `<a class="btn btn-sm btn-outline" href="${link(page + 1)}">${getLang() === 'en' ? 'Next' : 'التالي'}</a>`
+    : `<span class="btn btn-sm btn-outline" aria-disabled="true" style="opacity:.45;pointer-events:none">${getLang() === 'en' ? 'Next' : 'التالي'}</span>`;
+  return `<div class="pager" style="display:flex;gap:10px;align-items:center;justify-content:center;padding:14px 0">${prev}<span class="muted">${label(page)}</span>${next}</div>`;
+}
+
+export function shipmentsPage({ user, rows, count, page = 1, pageSize = 24, statuses, cities, customers = [], filters, flash, error }) {
   const content = `
   <div class="card">
     <div class="card-head"><h3>${num(count)} ${getLang() === 'en' ? 'Shipments' : 'شحنة'}</h3><span class="muted">${rows.length < count
-      ? (getLang() === 'en' ? `showing the first ${num(rows.length)} of ${num(count)}, narrow the filter` : `بتعرض أول ${num(rows.length)} من ${num(count)}، ضيّق الفلتر`)
+      ? (getLang() === 'en' ? `showing ${num(rows.length)} of ${num(count)}, narrow the filter` : `بتعرض ${num(rows.length)} من ${num(count)}، ضيّق الفلتر`)
       : (getLang() === 'en' ? 'Newest first' : 'آخر التحديثات أولًا')}</span></div>
     <form class="filters" method="get" action="/app/shipments">
       <div class="search-box">${icon('search', 16)}<input name="q" value="${esc(filters.q)}" placeholder="ابحث برقم الشحنة أو العنوان أو العميل" /></div>
@@ -111,14 +134,6 @@ export function shipmentsPage({ user, rows, count, statuses, cities, customers =
       <select name="city"><option value="">كل المدن</option>${cities.map((c) => `<option value="${esc(c)}"${filters.city === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
       <button class="btn btn-primary btn-sm" type="submit">تطبيق</button>
     </form>
-    ${rows.length < count && rows.length < 600 ? (() => {
-      const more = new URLSearchParams();
-      if (filters.q) more.set('q', filters.q);
-      if (filters.status) more.set('status', filters.status);
-      if (filters.city) more.set('city', filters.city);
-      more.set('limit', String(Math.min(600, rows.length * 2)));
-      return `<div style="padding:0 0 14px"><a class="btn btn-sm btn-outline" href="/app/shipments?${more.toString()}">${getLang() === 'en' ? `Show ${Math.min(600, rows.length * 2)} rows` : `اعرض ${num(Math.min(600, rows.length * 2))} صف`}</a></div>`;
-    })() : ''}
     ${table(['الشحنة', 'العميل', 'المسار', 'السائق', 'الكراتين', 'التحصيل', 'الحالة', ''], rows.map((r) => `<tr>
       <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a><div class="cell-muted">${arDayMonth(r.created_at)}</div></td>
       <td>${r.company ? esc(r.company) : `<span class="badge badge-bad">${getLang() === 'en' ? 'Missing customer' : 'عميل غير موجود'}</span>`}</td>
@@ -129,6 +144,7 @@ export function shipmentsPage({ user, rows, count, statuses, cities, customers =
       <td>${badge(r.status)}</td>
       <td><a class="btn btn-sm btn-outline" href="/app/shipments/${r.id}/delete">${getLang() === 'en' ? 'Delete' : 'حذف'}</a></td>
     </tr>`))}
+    ${pager({ page, pageSize, total: count, filters, base: '/app/shipments' })}
   </div>
   <div class="card">
     <div class="card-head"><h3>إضافة شحنة</h3></div>

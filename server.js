@@ -6,6 +6,7 @@ import { one, all, run, getSetting, isSeeded } from './src/db.js';
 import { seed } from './src/seed.js';
 import { verifyPassword, signSession, readSession } from './src/auth.js';
 import * as q from './src/queries.js';
+import { getLang } from './src/views/layout.js';
 import { landingPage } from './src/views/landing.js';
 import { loginPage } from './src/views/login.js';
 import * as app from './src/views/app.js';
@@ -23,6 +24,7 @@ if (!isSeeded()) {
   console.log('seeded demo database');
 }
 
+run("UPDATE tracking_events SET note = trim(replace(replace(note,'متجهة إلى ',''),'من ','')) WHERE note LIKE 'متجهة إلى %' OR note LIKE 'من %'"); // note_prefix_cleanup
 // the demo-data footer line is gone from every surface; clean existing databases too
 run("UPDATE settings SET value = 'كل الحقوق محفوظة.' WHERE key = 'footer_note' AND value LIKE '%تجريبية%'"); // footer_note_migrated
 
@@ -252,15 +254,24 @@ async function handleRequest(req, res) {
         if (pathname === '/app/shipments' && req.method === 'POST') {
           const body = await readBody(req);
           const parcels = Math.max(1, Number(body.get('parcels') || 1));
+          const postedStatus = String(body.get('status') || 'جديدة');
+          if (!SHIPMENT_STATUS.includes(postedStatus)) {
+            return redirect(res, '/app/shipments?err=' + encodeURIComponent('حالة غير مسموحة للشحنة'));
+          }
+          const customerId = Number(body.get('customer_id') || 0);
+          const customerRow = customerId ? one('SELECT id FROM customers WHERE id = ?', customerId) : null;
+          if (!customerRow) {
+            return redirect(res, '/app/shipments?err=' + encodeURIComponent('العميل غير موجود، اختار عميل مسجل'));
+          }
           const perParcel = Number(getSetting('per_parcel', '18'));
           const base = Number(getSetting('base_fee', '60'));
           const fee = Math.round((base + parcels * perParcel) / 5) * 5;
           const nextId = one('SELECT coalesce(max(id), 0) + 1 AS n FROM shipments').n;
           run(`INSERT INTO shipments (id, code, customer_id, vehicle_id, driver_id, from_city, to_city, address, parcels, weight_kg, cod_amount, fee, status, promised_at, delivered_at, created_at)
-            VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, 'جديدة', ?, NULL, datetime('now'))`,
-            nextId, String(5820 + nextId), Number(body.get('customer_id') || 1), String(body.get('from_city') || 'القاهرة'),
+            VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, datetime('now'))`,
+            nextId, String(5820 + nextId), customerId, String(body.get('from_city') || 'القاهرة'),
             String(body.get('to_city') || 'الجيزة'), String(body.get('address') || ''), parcels, parcels * 4,
-            Number(body.get('cod_amount') || 0), fee, String(body.get('promised_at') || ''));
+            Number(body.get('cod_amount') || 0), fee, postedStatus, String(body.get('promised_at') || ''));
           run('INSERT INTO stops (shipment_id, seq, address, city, status, eta) VALUES (?, 1, ?, ?, ?, ?)',
             nextId, String(body.get('address') || ''), String(body.get('to_city') || 'الجيزة'), 'منتظرة', String(body.get('promised_at') || ''));
           run('INSERT INTO tracking_events (shipment_id, at, label, note) VALUES (?, datetime(\'now\'), ?, ?)',
@@ -269,6 +280,28 @@ async function handleRequest(req, res) {
         }
 
         const shipDel = pathname.match(/^\/app\/shipments\/(\d+)\/delete$/);
+        if (shipDel && req.method === 'GET') {
+          const id = Number(shipDel[1]);
+          const shipment = one('SELECT s.*, c.company FROM shipments s LEFT JOIN customers c ON c.id = s.customer_id WHERE s.id = ?', id);
+          if (!shipment) return sendHtml(res, notFoundPage(), 404);
+          const en = getLang() === 'en';
+          return sendHtml(res, app.confirmPage({
+            user,
+            title: en ? `Delete shipment ${shipment.code}?` : `حذف الشحنة ${shipment.code}؟`,
+            question: en
+              ? `Shipment ${shipment.code} to ${shipment.to_city} will be removed. This cannot be undone.`
+              : `الشحنة ${shipment.code} المتجهة إلى ${shipment.to_city} هتتشال. مفيش رجوع بعد كده.`,
+            detail: [
+              [en ? 'Customer' : 'العميل', shipment.company || '—'],
+              [en ? 'Status' : 'الحالة', shipment.status],
+              [en ? 'Parcels' : 'الطرود', String(shipment.parcels)],
+            ],
+            action: `/app/shipments/${id}/delete`,
+            cancel: '/app/shipments',
+            confirmLabel: en ? 'Delete shipment' : 'احذف الشحنة',
+            cancelLabel: en ? 'Keep it' : 'رجوع',
+          }));
+        }
         if (shipDel && req.method === 'POST') {
           const id = Number(shipDel[1]);
           const shipment = one('SELECT * FROM shipments WHERE id = ?', id);
@@ -301,6 +334,28 @@ async function handleRequest(req, res) {
         }
 
         const vehDel = pathname.match(/^\/app\/fleet\/(\d+)\/delete$/);
+        if (vehDel && req.method === 'GET') {
+          const id = Number(vehDel[1]);
+          const vehicle = one('SELECT * FROM vehicles WHERE id = ?', id);
+          if (!vehicle) return sendHtml(res, notFoundPage(), 404);
+          const en = getLang() === 'en';
+          return sendHtml(res, app.confirmPage({
+            user,
+            title: en ? `Delete vehicle ${vehicle.code}?` : `حذف المركبة ${vehicle.code}؟`,
+            question: en
+              ? `Vehicle ${vehicle.code} (${vehicle.plate}) will be removed. This cannot be undone.`
+              : `المركبة ${vehicle.code} (${vehicle.plate}) هتتشال. مفيش رجوع بعد كده.`,
+            detail: [
+              [en ? 'Type' : 'النوع', vehicle.type],
+              [en ? 'Status' : 'الحالة', vehicle.status],
+              [en ? 'Odometer' : 'العداد', String(vehicle.odometer)],
+            ],
+            action: `/app/fleet/${id}/delete`,
+            cancel: '/app/fleet',
+            confirmLabel: en ? 'Delete vehicle' : 'احذف المركبة',
+            cancelLabel: en ? 'Keep it' : 'رجوع',
+          }));
+        }
         if (vehDel && req.method === 'POST') {
           const id = Number(vehDel[1]);
           run('UPDATE shipments SET vehicle_id = NULL WHERE vehicle_id = ?', id);
@@ -327,6 +382,32 @@ async function handleRequest(req, res) {
         }
 
         const staffDel = pathname.match(/^\/app\/staff\/(\d+)\/delete$/);
+        if (staffDel && req.method === 'GET') {
+          const id = Number(staffDel[1]);
+          const target = one('SELECT * FROM users WHERE id = ?', id);
+          if (!target) return sendHtml(res, notFoundPage(), 404);
+          if (target.id === user.id) return redirect(res, '/app/staff?err=' + encodeURIComponent('لا يمكنك حذف حسابك'));
+          const admins = one("SELECT count(*) AS n FROM users WHERE role = 'admin'").n;
+          if (target.role === 'admin' && admins <= 1) {
+            return redirect(res, '/app/staff?err=' + encodeURIComponent('لا يمكن حذف آخر مدير في النظام'));
+          }
+          const en = getLang() === 'en';
+          return sendHtml(res, app.confirmPage({
+            user,
+            title: en ? `Delete account ${target.name}?` : `حذف حساب ${target.name}؟`,
+            question: en
+              ? `${target.name} (${target.email}) will lose access immediately. This cannot be undone.`
+              : `حساب ${target.name} (${target.email}) هيتقفل فورًا. مفيش رجوع بعد كده.`,
+            detail: [
+              [en ? 'Role' : 'الصلاحية', target.role],
+              [en ? 'Email' : 'البريد', target.email],
+            ],
+            action: `/app/staff/${id}/delete`,
+            cancel: '/app/staff',
+            confirmLabel: en ? 'Delete account' : 'احذف الحساب',
+            cancelLabel: en ? 'Keep it' : 'رجوع',
+          }));
+        }
         if (staffDel && req.method === 'POST') {
           const id = Number(staffDel[1]);
           if (id === user.id) return redirect(res, '/app/staff?err=' + encodeURIComponent('لا يمكنك حذف حسابك'));

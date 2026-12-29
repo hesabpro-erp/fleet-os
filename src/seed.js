@@ -111,8 +111,8 @@ export function seed() {
       insStop.run(id, 1, `${pick(DISTRICTS)} — مخزن التجميع`, from, 'تمت', stamp(-d - 1, 21, 30));
       insStop.run(id, 2, `${pick(DISTRICTS)} — شارع ${int(2, 40)}`, to, 'تمت', stamp(-d, promisedHour - 1, 0));
       insEvent.run(id, stamp(-d - 1, 20, 10), 'تم إنشاء الشحنة', 'استلام من العميل');
-      insEvent.run(id, stamp(-d - 1, 21, 40), 'خرجت من المخزن', `من ${from}`);
-      insEvent.run(id, stamp(-d, promisedHour - 2, 15), 'في الطريق', `متجهة إلى ${to}`);
+      insEvent.run(id, stamp(-d - 1, 21, 40), 'خرجت من المخزن', from);
+      insEvent.run(id, stamp(-d, promisedHour - 2, 15), 'في الطريق', to);
       insEvent.run(id, stamp(-d, deliveredHour, 5), 'تم التسليم', late ? 'تسليم متأخر عن الموعد' : 'في الموعد');
       if (rnd() < 0.93) insPod.run(id, name(), stamp(-d, deliveredHour, 10), 'توقيع المستلم على استلام الشحنة');
       if (cod > 0) {
@@ -161,7 +161,7 @@ export function seed() {
     insStop.run(id, 2, `${pick(DISTRICTS)} — شارع ${int(2, 40)}`, to, 'منتظرة', promised);
     insEvent.run(id, stamp(0, 7, 40), 'تم إنشاء الشحنة', 'استلام من العميل');
     if (status !== 'جديدة') insEvent.run(id, stamp(0, 9, 10), 'تم التوزيع على السائق', `السائق رقم ${driverId}`);
-    if (status === 'في الطريق' || status === 'متأخرة') insEvent.run(id, stamp(0, 11, 25), 'في الطريق', `متجهة إلى ${to}`);
+    if (status === 'في الطريق' || status === 'متأخرة') insEvent.run(id, stamp(0, 11, 25), 'في الطريق', to);
     id++;
   }
 

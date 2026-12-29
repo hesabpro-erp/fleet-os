@@ -35,7 +35,7 @@ export function series(days = 14) {
 export function recentActivity(limit = 6) {
   return all(
     `SELECT s.*, c.company, v.type AS vehicle_type, v.plate FROM shipments s
-     JOIN customers c ON c.id = s.customer_id LEFT JOIN vehicles v ON v.id = s.vehicle_id
+     LEFT JOIN customers c ON c.id = s.customer_id LEFT JOIN vehicles v ON v.id = s.vehicle_id
      ORDER BY CASE s.status WHEN 'في الطريق' THEN 0 WHEN 'تم التوزيع' THEN 1 WHEN 'جديدة' THEN 2 WHEN 'متأخرة' THEN 3 ELSE 4 END, s.id DESC LIMIT ?`, limit
   );
 }
@@ -48,10 +48,10 @@ export function shipmentList({ status = '', city = '', q = '', limit = 24, offse
   if (q) { where.push('(s.code LIKE ? OR s.address LIKE ? OR c.company LIKE ?)'); params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
   const rows = all(
     `SELECT s.*, c.company, d.name AS driver, v.plate, v.type AS vehicle_type FROM shipments s
-     JOIN customers c ON c.id = s.customer_id LEFT JOIN drivers d ON d.id = s.driver_id LEFT JOIN vehicles v ON v.id = s.vehicle_id
+     LEFT JOIN customers c ON c.id = s.customer_id LEFT JOIN drivers d ON d.id = s.driver_id LEFT JOIN vehicles v ON v.id = s.vehicle_id
      WHERE ${where.join(' AND ')} ORDER BY s.id DESC LIMIT ? OFFSET ?`, ...params, limit, offset
   );
-  const count = one(`SELECT count(*) AS n FROM shipments s JOIN customers c ON c.id = s.customer_id WHERE ${where.join(' AND ')}`, ...params).n;
+  const count = one(`SELECT count(*) AS n FROM shipments s LEFT JOIN customers c ON c.id = s.customer_id WHERE ${where.join(' AND ')}`, ...params).n;
   return { rows, count };
 }
 
@@ -63,7 +63,7 @@ export function shipmentDetail(id) {
   const row = one(
     `SELECT s.*, c.name AS customer, c.company, c.phone AS customer_phone, d.name AS driver, d.phone AS driver_phone,
        v.plate, v.type AS vehicle_type, v.model
-     FROM shipments s JOIN customers c ON c.id = s.customer_id LEFT JOIN drivers d ON d.id = s.driver_id
+     FROM shipments s LEFT JOIN customers c ON c.id = s.customer_id LEFT JOIN drivers d ON d.id = s.driver_id
      LEFT JOIN vehicles v ON v.id = s.vehicle_id WHERE s.id = ?`, id
   );
   if (!row) return null;
@@ -78,7 +78,7 @@ export function shipmentDetail(id) {
 
 export function dispatchBoard(limit = 14) {
   return all(
-    `SELECT s.*, c.company, d.name AS driver, v.plate FROM shipments s JOIN customers c ON c.id = s.customer_id
+    `SELECT s.*, c.company, d.name AS driver, v.plate FROM shipments s LEFT JOIN customers c ON c.id = s.customer_id
      LEFT JOIN drivers d ON d.id = s.driver_id LEFT JOIN vehicles v ON v.id = s.vehicle_id
      WHERE s.status IN ('جديدة','تم التوزيع') ORDER BY s.id DESC LIMIT ?`, limit
   );
@@ -86,7 +86,7 @@ export function dispatchBoard(limit = 14) {
 
 export function driverQueue(limit = 12) {
   return all(
-    `SELECT s.*, c.company FROM shipments s JOIN customers c ON c.id = s.customer_id
+    `SELECT s.*, c.company FROM shipments s LEFT JOIN customers c ON c.id = s.customer_id
      WHERE s.status IN ('في الطريق','متأخرة') ORDER BY s.promised_at LIMIT ?`, limit
   );
 }
@@ -101,7 +101,7 @@ export function trackingFeed(limit = 16) {
 export function podList(limit = 16) {
   return all(
     `SELECT p.*, s.code, s.to_city, c.company FROM pods p JOIN shipments s ON s.id = p.shipment_id
-     JOIN customers c ON c.id = s.customer_id ORDER BY p.at DESC LIMIT ?`, limit
+     LEFT JOIN customers c ON c.id = s.customer_id ORDER BY p.at DESC LIMIT ?`, limit
   );
 }
 
@@ -183,7 +183,7 @@ export function platformStats() {
 export function driverHome(driverId) {
   const driver = one('SELECT * FROM drivers WHERE id = ?', driverId);
   const queue = all(
-    `SELECT s.*, c.company FROM shipments s JOIN customers c ON c.id = s.customer_id
+    `SELECT s.*, c.company FROM shipments s LEFT JOIN customers c ON c.id = s.customer_id
      WHERE s.driver_id = ? AND s.status IN ('في الطريق','متأخرة','تم التوزيع') ORDER BY s.promised_at LIMIT 5`, driverId
   );
   const done = one("SELECT count(*) AS n FROM shipments WHERE driver_id = ? AND status = 'تم التسليم' AND date(delivered_at) = date('now','localtime')", driverId).n;

@@ -1,5 +1,12 @@
 // Single dictionary module: Arabic source strings -> English. One t() helper, no duplicated templates.
 export const DICT = {
+  'توقيع المستلم على استلام الشحنة': 'Receiver signature on collection',
+  'تم التوزيع على السائق': 'Assigned to a driver',
+  'السائق رقم': 'Driver no.',
+  'على الشبكة الآن': 'On the road now',
+  'المحطات': 'Stops',
+  'سجل التتبع': 'Tracking log',
+  'لا يوجد توقيع بعد.': 'No signature yet.',
   'ج.م': 'EGP',
   'لوحة التحكم': 'Dashboard',
   'المشاريع': 'Projects',
@@ -320,6 +327,10 @@ export const DATA_EN = {
   'الشحنات': 'Shipments',
   'الشحنة': 'Shipment',
   'شحنة': 'Shipment',
+  'لا يوجد توقيع بعد.': 'No signature yet.',
+
+  'المحطات': 'Stops', 'سجل التتبع': 'Tracking log', 'محطات مسجلة': 'Stops logged',
+
   'كل الحقوق محفوظة.': 'All rights reserved.',
   'من سجل التوصيل': 'From the delivery log',
   'لا رحلات': 'No trips', 'رحلة اليوم': "Today's trip", 'لا رحلات اليوم': 'No trips today',

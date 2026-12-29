@@ -54,6 +54,19 @@ const CONFIRM = {
 };
 function confirmText(kind) { return CONFIRM[getLang() === 'en' ? 'en' : 'ar'][kind]; }
 
+export function confirmPage({ user, title, question, detail = [], action, cancel = '/app', confirmLabel = 'حذف', cancelLabel = 'رجوع' }) {
+  const content = `<div class="card" style="max-width:620px;margin:0 auto">
+    <div class="card-head"><h3>${esc(title)}</h3></div>
+    <p style="margin:0 0 14px">${esc(question)}</p>
+    ${detail.length ? `<div class="stat-line"><span>${detail.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</span></div>` : ''}
+    <div style="display:flex;gap:10px;margin-top:18px">
+      <form method="post" action="${esc(action)}"><button class="btn btn-primary" type="submit">${esc(confirmLabel)}</button></form>
+      <a class="btn btn-outline" href="${esc(cancel)}">${esc(cancelLabel)}</a>
+    </div>
+  </div>`;
+  return appShell({ user, title, active: '/app', content });
+}
+
 export function dashboardPage({ user, kpis, series, recent, mix, queue, flash, error }) {
   const content = `
   ${kpiGrid([
@@ -72,7 +85,7 @@ export function dashboardPage({ user, kpis, series, recent, mix, queue, flash, e
         <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a><div class="cell-muted">${esc(r.vehicle_type || 'بدون مركبة')} <span class="plate">${esc(plateText(r.plate, getLang()))}</span></div></td>
         <td>${esc(r.to_city)}</td>
         <td>${badge(r.status)}</td>
-        <td>${esc(r.company)}</td>
+        <td>${r.company ? esc(r.company) : `<span class="badge badge-bad">${getLang() === 'en' ? 'Missing customer' : 'عميل غير موجود'}</span>`}</td>
       </tr>`))}
     </div>
     <div class="card">
@@ -98,14 +111,13 @@ export function shipmentsPage({ user, rows, count, statuses, cities, customers =
     </form>
     ${table(['الشحنة', 'العميل', 'المسار', 'السائق', 'الكراتين', 'التحصيل', 'الحالة', ''], rows.map((r) => `<tr>
       <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a><div class="cell-muted">${arDayMonth(r.created_at)}</div></td>
-      <td>${esc(r.company)}</td>
+      <td>${r.company ? esc(r.company) : `<span class="badge badge-bad">${getLang() === 'en' ? 'Missing customer' : 'عميل غير موجود'}</span>`}</td>
       <td>${routeText(r.from_city, r.to_city)}</td>
       <td>${esc(r.driver || '—')}<div class="cell-muted"><span class="plate">${esc(plateText(r.plate, getLang()))}</span></div></td>
       <td>${num(r.parcels)}</td>
       <td class="money">${r.cod_amount ? money(r.cod_amount) : '—'}</td>
       <td>${badge(r.status)}</td>
-      <td><form method="post" action="/app/shipments/${r.id}/delete" data-confirm="${confirmText('shipment')}">
-        <button class="btn btn-sm btn-outline" type="submit">${getLang() === 'en' ? 'Delete' : 'حذف'}</button></form></td>
+      <td><a class="btn btn-sm btn-outline" href="/app/shipments/${r.id}/delete">${getLang() === 'en' ? 'Delete' : 'حذف'}</a></td>
     </tr>`))}
   </div>
   <div class="card">
@@ -164,7 +176,7 @@ export function dispatchPage({ user, rows, pipeline, flash, error }) {
     <div class="card-head"><h3>شحنات محتاجة توزيع</h3><span class="muted">${num(rows.length)} شحنة في القائمة</span></div>
     ${table(['الشحنة', 'العميل', 'المدينة', 'المركبة', 'الموعد', 'الحالة'], rows.map((r) => `<tr>
       <td><a href="/app/shipment/${r.id}"><b>${esc(r.code)}</b></a></td>
-      <td>${esc(r.company)}</td>
+      <td>${r.company ? esc(r.company) : `<span class="badge badge-bad">${getLang() === 'en' ? 'Missing customer' : 'عميل غير موجود'}</span>`}</td>
       <td>${esc(r.to_city)}</td>
       <td><span class="plate">${esc(r.plate ? plateText(r.plate, getLang()) : 'لم تُسند')}</span><div class="cell-muted">${esc(r.driver || '')}</div></td>
       <td>${arDateTime(r.promised_at)}</td>
@@ -289,8 +301,7 @@ export function fleetPage({ user, rows, mix, statuses, filters, flash, error }) 
       <td>${num(v.odometer)} كم</td>
       <td>${arDayMonth(v.last_service)}</td>
       <td>${badge(v.status)}</td>
-      <td><form method="post" action="/app/fleet/${v.id}/delete" data-confirm="${confirmText('vehicle')}">
-        <button class="btn btn-sm btn-outline" type="submit">${getLang() === 'en' ? 'Delete' : 'حذف'}</button></form></td>
+      <td><a class="btn btn-sm btn-outline" href="/app/fleet/${v.id}/delete">${getLang() === 'en' ? 'Delete' : 'حذف'}</a></td>
     </tr>`))}
   </div>
   <div class="card">
@@ -389,7 +400,7 @@ export function staffPage({ user, rows, flash, error }) {
       <td><b>${esc(u.name)}</b>${u.id === user.id ? ' <span class="badge badge-info">أنت</span>' : ''}</td>
       <td dir="ltr" style="text-align:right">${esc(u.email)}</td>
       <td>${esc(u.job_title)}</td>
-      <td>${u.id === user.id ? '' : `<form method="post" action="/app/staff/${u.id}/delete" data-confirm="${confirmText('staff')}"><button class="btn btn-sm btn-outline" type="submit">${getLang() === 'en' ? 'Delete' : 'حذف'}</button></form>`}</td>
+      <td>${u.id === user.id ? '' : `<a class="btn btn-sm btn-outline" href="/app/staff/${u.id}/delete">${getLang() === 'en' ? 'Delete' : 'حذف'}</a>`}</td>
     </tr>`))}
   </div>
   <div class="card">

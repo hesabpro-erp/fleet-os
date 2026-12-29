@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
   job_title TEXT NOT NULL,
   phone TEXT NOT NULL DEFAULT '',
   driver_id INTEGER,
-  customer_id INTEGER
+  customer_id INTEGER REFERENCES customers(id)
 );
 
 CREATE TABLE IF NOT EXISTS vehicles (

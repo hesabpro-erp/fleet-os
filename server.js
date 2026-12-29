@@ -69,6 +69,32 @@ function redirect(res, location, headers = {}) {
 
 let LAST_LANG_COOKIE = null;
 
+function notFoundPage() {
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>الصفحة غير موجودة</title>
+<style>body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f6f8fc;color:#0f172a;display:grid;place-items:center;min-height:100vh;margin:0}
+.box{background:#fff;border:1px solid #e3e9f1;border-radius:16px;padding:28px 32px;max-width:440px;text-align:center;box-shadow:0 18px 40px rgba(15,23,42,.08)}
+h1{font-size:20px;margin:0 0 8px}p{margin:0;color:#475569;line-height:1.7;font-size:14px}
+a{display:inline-block;margin-top:18px;color:#0f766e;font-weight:600;text-decoration:none}</style></head>
+<body><div class="box"><h1>الصفحة غير موجودة</h1>
+<p>الرابط ده مش موجود أو اتنقل. ارجع للرئيسية وابدأ من هناك.</p>
+<a href="/">رجوع للرئيسية</a></div></body></html>`;
+}
+
+function errorPage() {
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>خطأ غير متوقع</title>
+<style>body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f6f8fc;color:#0f172a;display:grid;place-items:center;min-height:100vh;margin:0}
+.box{background:#fff;border:1px solid #e3e9f1;border-radius:16px;padding:28px 32px;max-width:460px;text-align:center;box-shadow:0 18px 40px rgba(15,23,42,.08)}
+h1{font-size:20px;margin:0 0 8px}p{margin:0;color:#475569;line-height:1.7;font-size:14px}
+a{display:inline-block;margin-top:18px;color:#0f766e;font-weight:600;text-decoration:none}</style></head>
+<body><div class="box"><h1>حصل خطأ غير متوقع</h1>
+<p>العملية ما تمتش. جرّب تاني، ولو المشكلة كررت كلّم الدعم.</p>
+<a href="/">رجوع للرئيسية</a></div></body></html>`;
+}
+
 function sendHtml(res, html, status = 200) {
   const headers = { 'Content-Type': 'text/html; charset=utf-8' };
   if (LAST_LANG_COOKIE) headers['Set-Cookie'] = LAST_LANG_COOKIE;
@@ -109,7 +135,7 @@ function requireRole(res, user, roles, next) {
   return next();
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(url.pathname);
   const msg = url.searchParams.get('msg') || '';
@@ -345,7 +371,7 @@ const server = http.createServer(async (req, res) => {
         const shipMatch = pathname.match(/^\/app\/shipment\/(\d+)$/);
         if (shipMatch) {
           const detail = q.shipmentDetail(Number(shipMatch[1]));
-          if (!detail) return sendHtml(res, 'الشحنة غير موجودة', 404);
+          if (!detail) return sendHtml(res, notFoundPage(), 404);
           sendHtml(res, app.shipmentPage({ user, ...detail, flash: msg, error: err }));
           return;
         }
@@ -429,15 +455,23 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
-        sendHtml(res, 'الصفحة غير موجودة', 404);
+        sendHtml(res, notFoundPage(), 404);
       });
     }
 
-    sendHtml(res, 'الصفحة غير موجودة', 404);
+    sendHtml(res, notFoundPage(), 404);
   } catch (error) {
     console.error(error);
     sendHtml(res, `<div style="font-family:sans-serif;padding:40px;direction:rtl">حصل خطأ في السيرفر: ${String(error.message)}</div>`, 500);
   }
+}
+
+const server = http.createServer((req, res) => {
+  handleRequest(req, res).catch((e) => {
+    console.error('[error]', req.method, req.url, e && e.message);
+    if (res.headersSent) { try { res.end(); } catch {} return; }
+    sendHtml(res, errorPage(), 500);
+  });
 });
 
 server.listen(PORT, () => {
